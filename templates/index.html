@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frembed Resolver</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0d0f14;
+    --surface:  #13161e;
+    --border:   #1e2330;
+    --border2:  #252a3a;
+    --green:    #00e5a0;
+    --green-dim:#00b07a;
+    --red:      #ff4d6a;
+    --yellow:   #f5c542;
+    --blue:     #4d9eff;
+    --muted:    #4a5068;
+    --text:     #c8cfe0;
+    --text-dim: #7a849e;
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Inter', sans-serif;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+  /* ── layout ── */
+  .wrap { max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+
+  /* ── header ── */
+  header { margin-bottom: 48px; }
+  .logo { font-family: var(--mono); font-size: 11px; color: var(--green); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 16px; }
+  .logo span { color: var(--muted); }
+  h1 { font-family: var(--mono); font-size: clamp(22px, 4vw, 32px); font-weight: 700; color: #fff; line-height: 1.15; }
+  h1 em { font-style: normal; color: var(--green); }
+  .sub { margin-top: 10px; font-size: 14px; color: var(--text-dim); line-height: 1.6; }
+
+  /* ── shortcut badges ── */
+  .shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .sc { font-family: var(--mono); font-size: 10px; padding: 4px 10px; border: 1px solid var(--border2); border-radius: 3px; color: var(--text-dim); letter-spacing: .06em; }
+  .sc.active { border-color: var(--green-dim); color: var(--green); }
+
+  /* ── input area ── */
+  .input-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; margin-bottom: 28px; }
+  label { display: block; font-family: var(--mono); font-size: 11px; color: var(--text-dim); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+  .input-row { display: flex; gap: 10px; }
+  input[type="text"] {
+    flex: 1; background: var(--bg); border: 1px solid var(--border2);
+    border-radius: 6px; padding: 12px 16px;
+    font-family: var(--mono); font-size: 13px; color: var(--text);
+    outline: none; transition: border-color .2s;
+  }
+  input[type="text"]:focus { border-color: var(--green-dim); }
+  input[type="text"]::placeholder { color: var(--muted); }
+
+  button#resolve-btn {
+    background: var(--green); color: #0d0f14; border: none; border-radius: 6px;
+    padding: 12px 24px; font-family: var(--mono); font-size: 13px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; transition: background .15s, opacity .15s;
+  }
+  button#resolve-btn:hover { background: #00ffb3; }
+  button#resolve-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .examples { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .example-btn {
+    font-family: var(--mono); font-size: 11px; padding: 5px 12px;
+    background: transparent; border: 1px solid var(--border2); border-radius: 4px;
+    color: var(--text-dim); cursor: pointer; transition: border-color .15s, color .15s;
+  }
+  .example-btn:hover { border-color: var(--green-dim); color: var(--green); }
+
+  /* ── status bar ── */
+  #status-bar { display: none; font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin-bottom: 20px; padding: 10px 14px; border-left: 2px solid var(--border2); }
+  #status-bar.running { border-color: var(--yellow); color: var(--yellow); }
+  #status-bar.resolved { border-color: var(--green); color: var(--green); }
+  #status-bar.error, #status-bar.blocked, #status-bar.no_media_found { border-color: var(--red); color: var(--red); }
+
+  /* ── result sections ── */
+  .result-section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .section-title { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
+  .section-count { font-family: var(--mono); font-size: 11px; background: var(--border2); padding: 2px 8px; border-radius: 3px; color: var(--text-dim); }
+  .section-body { padding: 16px 20px; }
+
+  /* ── media URLs ── */
+  .media-url {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .media-url:last-child { border-bottom: none; padding-bottom: 0; }
+  .media-type { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; margin-top: 1px; }
+  .media-type.hls        { background: #0a2e1e; color: var(--green); border: 1px solid var(--green-dim); }
+  .media-type.dash       { background: #1a1a2e; color: var(--blue); border: 1px solid #2a4a8e; }
+  .media-type.video_file { background: #2e1a0a; color: var(--yellow); border: 1px solid #8e6a2a; }
+  .media-type.segment    { background: #1e1a2e; color: #a070ff; border: 1px solid #5a3a9e; }
+  .media-url-text { font-family: var(--mono); font-size: 12px; color: var(--text); word-break: break-all; flex: 1; }
+  .copy-btn {
+    flex-shrink: 0; font-family: var(--mono); font-size: 10px;
+    padding: 4px 10px; background: transparent; border: 1px solid var(--border2);
+    border-radius: 3px; color: var(--text-dim); cursor: pointer; transition: all .15s;
+  }
+  .copy-btn:hover { border-color: var(--green-dim); color: var(--green); }
+  .copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+  /* ── providers / chain ── */
+  .chain-item { font-family: var(--mono); font-size: 12px; color: var(--text-dim); padding: 6px 0; border-bottom: 1px solid var(--border); word-break: break-all; }
+  .chain-item:last-child { border-bottom: none; }
+  .chain-label { color: var(--muted); font-size: 10px; margin-right: 8px; }
+
+  /* ── notes / errors ── */
+  .log-line { font-family: var(--mono); font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; }
+  .log-line:last-child { border-bottom: none; }
+  .log-prefix { flex-shrink: 0; }
+  .log-line.note  .log-prefix { color: var(--blue); }
+  .log-line.error .log-prefix { color: var(--red); }
+  .log-text { color: var(--text-dim); word-break: break-all; }
+
+  /* ── raw json ── */
+  details { margin-top: 16px; }
+  summary { font-family: var(--mono); font-size: 11px; color: var(--text-dim); cursor: pointer; padding: 10px 20px; border: 1px solid var(--border); border-radius: 6px; }
+  summary:hover { color: var(--text); }
+  pre#raw-json { font-family: var(--mono); font-size: 11px; color: var(--text-dim); background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 6px 6px; padding: 16px 20px; overflow-x: auto; max-height: 400px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+
+  /* ── spinner ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border2); border-top-color: var(--yellow); border-radius: 50%; animation: spin .7s linear infinite; margin-right: 8px; vertical-align: middle; }
+
+  /* ── empty state ── */
+  .empty { text-align: center; padding: 32px 0; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+
+  @media (max-width: 600px) {
+    .input-row { flex-direction: column; }
+    button#resolve-btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">Frembed <span>//</span> Shortcut Resolver</div>
+    <h1>Extract <em>direct streams</em><br>from embed URLs</h1>
+    <p class="sub">Uses 7 hidden API shortcuts — no browser required. Resolves .m3u8, .mpd, and .mp4 from Frembed-style embeds.</p>
+    <div class="shortcuts">
+      <span class="sc active" title="/api/films JSON endpoint">SC-1 api/films</span>
+      <span class="sc active" title="/api/stream 302 Location header">SC-2 302 header</span>
+      <span class="sc active" title="Manual redirect chain">SC-3 redirect chain</span>
+      <span class="sc active" title="?mu= telemetry leak">SC-4 ?mu= leak</span>
+      <span class="sc active" title="Dean-Edwards packer decode">SC-5 packer decode</span>
+      <span class="sc active" title="Base64 auto-decode">SC-6 base64</span>
+      <span class="sc active" title="Same-origin JS bootstrap">SC-7 JS bootstrap</span>
+    </div>
+  </header>
+
+  <div class="input-card">
+    <label for="url-input">Embed URL</label>
+    <div class="input-row">
+      <input type="text" id="url-input"
+             placeholder="https://frembed.one/embed/movie/218"
+             value="https://frembed.one/embed/movie/218" />
+      <button id="resolve-btn" onclick="resolve()">Resolve →</button>
+    </div>
+    <div class="examples">
+      <span style="font-size:11px;color:var(--muted);font-family:var(--mono);line-height:2.2">Try:</span>
+      <button class="example-btn" onclick="setUrl('https://frembed.one/embed/movie/218')">movie/218</button>
+      <button class="example-btn" onclick="setUrl('https://frembed.one/embed/movie/tt0111161')">IMDb tt0111161</button>
+      <button class="example-btn" onclick="setUrl('https://frembed.one/embed/tv/1396')">tv/1396</button>
+    </div>
+  </div>
+
+  <div id="status-bar"></div>
+  <div id="results"></div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function setUrl(url) {
+  $('url-input').value = url;
+  $('url-input').focus();
+}
+
+function setStatus(text, cls) {
+  const bar = $('status-bar');
+  bar.style.display = 'block';
+  bar.className = cls || '';
+  bar.innerHTML = text;
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+function mediaTypeTag(type) {
+  const labels = { hls: 'HLS', dash: 'DASH', video_file: 'MP4', segment: 'TS' };
+  return `<span class="media-type ${type}">${labels[type] || type.toUpperCase()}</span>`;
+}
+
+function classifyUrl(url) {
+  const p = new URL(url).pathname.toLowerCase();
+  if (p.endsWith('.m3u8')) return 'hls';
+  if (p.endsWith('.mpd'))  return 'dash';
+  if (p.endsWith('.mp4') || p.endsWith('.webm') || p.endsWith('.mkv')) return 'video_file';
+  if (p.endsWith('.ts'))   return 'segment';
+  return 'unknown';
+}
+
+function render(data) {
+  const out = [];
+
+  // ── Media URLs ────────────────────────────────────────────────────────────
+  if (data.media && data.media.length) {
+    const rows = data.media.map(url => {
+      const type = classifyUrl(url);
+      const safe = url.replace(/</g,'&lt;');
+      const id   = 'c' + Math.random().toString(36).slice(2);
+      return `
+        <div class="media-url">
+          ${mediaTypeTag(type)}
+          <span class="media-url-text">${safe}</span>
+          <button class="copy-btn" id="${id}" onclick="copyText('${url.replace(/'/g,"\\'")}', this)">copy</button>
+        </div>`;
+    }).join('');
+    out.push(`
+      <div class="result-section">
+        <div class="section-head">
+          <span class="section-title">Direct Stream URLs</span>
+          <span class="section-count">${data.media.length}</span>
+        </div>
+        <div class="section-body">${rows}</div>
+      </div>`);
+  }
+
+  // ── IDs ───────────────────────────────────────────────────────────────────
+  if (data.ids && Object.keys(data.ids).length) {
+    const pairs = Object.entries(data.ids)
+      .filter(([k]) => k !== 'host')
+      .map(([k,v]) => `<span style="color:var(--text-dim);font-family:var(--mono);font-size:12px"><span style="color:var(--muted)">${k}:</span> ${v}</span>`)
+      .join('<br>');
+    out.push(`
+      <div class="result-section">
+        <div class="section-head"><span class="section-title">Metadata</span></div>
+        <div class="section-body" style="line-height:2">${pairs}</div>
+      </div>`);
+  }
+
+  // ── Provider Chain ────────────────────────────────────────────────────────
+  if (data.providers && data.providers.length) {
+    const items = data.providers.map(p => {
+      if (p.slot) return `<div class="chain-item"><span class="chain-label">SLOT</span>${p.slot} → ${p.url}</div>`;
+      if (p.hop)  return `<div class="chain-item"><span class="chain-label">HOP </span>${p.hop}</div>`;
+      return '';
+    }).join('');
+    out.push(`
+      <div class="result-section">
+        <div class="section-head">
+          <span class="section-title">Redirect Chain</span>
+          <span class="section-count">${data.providers.length}</span>
+        </div>
+        <div class="section-body">${items}</div>
+      </div>`);
+  }
+
+  // ── Tokens ────────────────────────────────────────────────────────────────
+  if (data.tokens && data.tokens.length) {
+    const rows = data.tokens.map(t =>
+      `<div class="chain-item"><span class="chain-label">${t.param}</span>${t.host} → <span style="color:var(--yellow)">${t.redacted}</span></div>`
+    ).join('');
+    out.push(`
+      <div class="result-section">
+        <div class="section-head">
+          <span class="section-title">Signed Token Params</span>
+          <span class="section-count">${data.tokens.length}</span>
+        </div>
+        <div class="section-body">${rows}</div>
+      </div>`);
+  }
+
+  // ── Notes & Errors ────────────────────────────────────────────────────────
+  const logs = [
+    ...(data.notes  || []).map(n => ({ cls: 'note',  prefix: 'note ', text: n })),
+    ...(data.errors || []).map(e => ({ cls: 'error', prefix: 'err  ', text: e })),
+  ];
+  if (logs.length) {
+    const lines = logs.map(l =>
+      `<div class="log-line ${l.cls}"><span class="log-prefix">${l.prefix}</span><span class="log-text">${l.text}</span></div>`
+    ).join('');
+    out.push(`
+      <div class="result-section">
+        <div class="section-head"><span class="section-title">Log</span></div>
+        <div class="section-body">${lines}</div>
+      </div>`);
+  }
+
+  // ── Raw JSON ──────────────────────────────────────────────────────────────
+  out.push(`
+    <details>
+      <summary>▸ Raw JSON response</summary>
+      <pre id="raw-json">${JSON.stringify(data, null, 2)}</pre>
+    </details>`);
+
+  $('results').innerHTML = out.join('');
+}
+
+async function resolve() {
+  const url = $('url-input').value.trim();
+  if (!url) return;
+
+  const btn = $('resolve-btn');
+  btn.disabled = true;
+  $('results').innerHTML = '';
+  setStatus('<span class="spinner"></span>Resolving — following shortcut chain…', 'running');
+
+  try {
+    const resp = await fetch(`/api/resolve?url=${encodeURIComponent(url)}`);
+    const data = await resp.json();
+
+    if (data.status === 'resolved') {
+      setStatus(`✓ Resolved — ${data.media.length} stream URL(s) found`, 'resolved');
+    } else if (data.status === 'blocked') {
+      setStatus('✗ Blocked — CAPTCHA or DRM wall detected', 'blocked');
+    } else if (data.status === 'no_media_found') {
+      setStatus('✗ No media found — all shortcuts exhausted', 'no_media_found');
+    } else {
+      setStatus(`✗ ${data.error || data.status}`, 'error');
+    }
+
+    render(data);
+  } catch (e) {
+    setStatus(`✗ Network error: ${e.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Enter key
+$('url-input').addEventListener('keydown', e => { if (e.key === 'Enter') resolve(); });
+</script>
+</body>
+</html>
